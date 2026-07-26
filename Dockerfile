@@ -12,7 +12,7 @@ WORKDIR /app
 # Docker builds run as root, so --with-deps can install system packages.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev \
-    && npx playwright install --with-deps chromium \
+    && node node_modules/playwright/cli.js install --with-deps chromium \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
