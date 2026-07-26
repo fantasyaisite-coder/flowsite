@@ -31,7 +31,7 @@ const repoConfig = (rel) => readJson(path.join(ROOT, rel));
 
 const DEFAULT_SETTINGS = {
   targetUrl: 'http://127.0.0.1:4310/',
-  waitUntil: 'load',
+  waitUntil: 'domcontentloaded',
   waitAfterLoadMs: { min: 2000, max: 4000 },
   expect: { signedOutIndicator: 'Guest', signedInIndicator: 'Signed in' },
 };
@@ -72,8 +72,13 @@ export function getSettings() {
       },
       expect: { ...DEFAULT_SETTINGS.expect, ...(repo.expect || {}) },
     };
+    // WAIT_UNTIL env seed — free-tier persistence without a disk.
+    if (['load', 'domcontentloaded', 'networkidle', 'commit'].includes(process.env.WAIT_UNTIL)) {
+      s.waitUntil = process.env.WAIT_UNTIL;
+    }
     writeJson(SETTINGS_FILE, s);
   }
+  delete s.$comment; // config-file comments don't belong to runtime settings
   return s;
 }
 

@@ -20,7 +20,7 @@ Reproduces this exact test flow against a site you own:
 | `/flow` | Starts a run, streams every step live, shows the final screenshot + verification |
 | `/admin` | Set the target URL, wait window, indicators; **bulk-paste all cookies at once** (raw header string, Cookie-Editor/EditThisCookie JSON, Netscape `cookie.txt`, or storageState — domain-less pastes are pinned to the target host), or add/delete cookies one by one |
 
-Config lives in `DATA_DIR` (default `./data`, a disk on Render). Env vars: `ADMIN_TOKEN` (required — admin password), `ALLOWED_HOSTS` (comma-separated host allow-list), `PORT`, `DEMO_TARGET=1` (bundled demo site in-container), `TARGET_URL` / `COOKIES_JSON` (first-boot seeds), `FLOW_BLOCK_MEDIA` (default `1` — blocks images/fonts/media during runs to save RAM), `CHROMIUM_SINGLE_PROCESS` (default `1` — slim Chromium mode; set `0` if your target misbehaves).
+Config lives in `DATA_DIR` (default `./data`, a disk on Render). Env vars: `ADMIN_TOKEN` (required — admin password), `ALLOWED_HOSTS` (comma-separated host allow-list), `PORT`, `DEMO_TARGET=1` (bundled demo site in-container), `TARGET_URL` / `COOKIES_JSON` / `WAIT_UNTIL` (first-boot seeds; `domcontentloaded` is the default event), `FLOW_BLOCK_MEDIA` (default `1` — blocks images/fonts/media during runs to save RAM), `CHROMIUM_SINGLE_PROCESS` (default `1` — slim Chromium mode; set `0` if your target misbehaves).
 
 ### B. CLI + Playwright tests — `npm run flow` / `npm test`
 

@@ -15,6 +15,8 @@ services:
         sync: false           # e.g. "mysite.com,www.mysite.com" — restricts which hosts the flow may target
       - key: TARGET_URL
         sync: false           # optional: your site's URL; re-applied after every restart (free tier has no disk)
+      - key: WAIT_UNTIL
+        sync: false           # optional: load | domcontentloaded (default) | networkidle | commit
       - key: COOKIES_JSON
         sync: false           # optional: stored test cookies as a JSON array (use the Admin panel "Export" button to generate)
       - key: DEMO_TARGET
