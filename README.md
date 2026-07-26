@@ -38,10 +38,20 @@ The repo ships a `render.yaml` configured for the **free plan** (no paid plan, n
 
 ### Option B — plain free Web Service (no blueprint)
 
-1. **New → Web Service** → connect the repo.
-2. Runtime: **Docker** · Instance type: **Free** · Health check path: `/health`.
-3. Environment → add: `ADMIN_TOKEN` (make one up — this is your admin password), `ALLOWED_HOSTS`, optional `TARGET_URL` / `COOKIES_JSON`, `DEMO_TARGET=1`.
-4. Deploy.
+**B1 — Docker runtime (recommended)**
+
+1. **New → Web Service** → connect the repo → branch `arena/019f9e18-flowsite`.
+2. Set **Runtime = Docker** (Render usually auto-detects the `Dockerfile`; if it picked "Node", change it to Docker).
+3. Instance type: **Free**. Under **Advanced**: Health Check Path = `/health`.
+4. **Environment**: add `ADMIN_TOKEN` (your admin password — make one up), `ALLOWED_HOSTS`, `DEMO_TARGET=1`, optional `TARGET_URL` / `COOKIES_JSON`.
+5. **Create Web Service**. First build takes ~3–6 min (pulling the Playwright image).
+6. After it's live: open the URL, sign in at **/admin**, go to **/flow**.
+
+**B2 — Native Node runtime (if Docker gives you trouble)**
+
+- **Build Command:** `./render-build.sh`
+- **Start Command:** `npm start`
+- Same env vars as above. The script installs Chromium and its system libraries during build.
 
 ### Free-tier reality checks
 
