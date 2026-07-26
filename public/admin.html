@@ -80,7 +80,17 @@
         <label><input id="cHttpOnly" type="checkbox" /> httpOnly</label>
         <label><input id="cSecure" type="checkbox" /> secure</label>
       </div>
-      <p style="margin-top:1rem"><button class="btn" id="addCookie">Store cookie</button></p>
+      <p style="margin-top:1rem">
+        <button class="btn" id="addCookie">Store cookie</button>
+        <button class="btn ghost" id="exportCookies" style="margin-left:.6rem">⤓ Export as COOKIES_JSON</button>
+      </p>
+      <div id="exportBox" style="display:none">
+        <p class="small muted">
+          Free-tier tip: paste this into Render → Environment as <code>COOKIES_JSON</code> and your
+          cookies survive restarts/redeploys.
+        </p>
+        <input id="exportText" type="text" readonly style="font-family:monospace;font-size:.8rem" />
+      </div>
     </div>
 
     <p>
@@ -187,6 +197,20 @@
         document.getElementById('cValue').value = '';
         await loadCookies();
         await loadSettings();
+      } catch (e) { flash(flashEl, 'err', e.message); }
+    });
+
+    document.getElementById('exportCookies').addEventListener('click', async () => {
+      try {
+        const { cookies } = await api('/api/cookies');
+        const box = document.getElementById('exportBox');
+        const text = document.getElementById('exportText');
+        text.value = JSON.stringify(cookies);
+        box.style.display = 'block';
+        text.focus();
+        text.select();
+        try { await navigator.clipboard.writeText(text.value); } catch { /* selection is enough */ }
+        flash(flashEl, 'ok', 'COOKIES_JSON generated and copied to clipboard.');
       } catch (e) { flash(flashEl, 'err', e.message); }
     });
 

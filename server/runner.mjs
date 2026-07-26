@@ -51,7 +51,8 @@ export function startRun({ settings, cookies }) {
     try {
       browser = await chromium.launch({
         headless: true,
-        args: ['--no-sandbox', '--disable-dev-shm-usage'],
+        // memory-slim flags for small instances (Render free tier = 512 MB)
+        args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--disable-extensions'],
       });
       const siteConfig = {
         targetUrl: settings.targetUrl,

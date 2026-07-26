@@ -26,21 +26,32 @@ Config lives in `DATA_DIR` (default `./data`, a disk on Render). Env vars: `ADMI
 
 The same flow, from the terminal or as an automated test suite (see `tests/`). Config comes from `config/site.config.json` + `config/cookies.json` (copy `cookies.example.json`; gitignored).
 
-## Deploying to Render.com
+## Deploying to Render.com (free tier)
 
-The repo is a ready **Blueprint** (`render.yaml` + `Dockerfile`, official Playwright image with Chromium pre-installed):
+The repo ships a `render.yaml` configured for the **free plan** (no paid plan, no disk). Two ways to deploy:
 
-1. Push this repo to GitHub (already done if you're reading it there).
-2. Render dashboard → **New → Blueprint** → pick the repo → it detects `render.yaml`.
-3. When asked, set **ALLOWED_HOSTS** to your site's domain (e.g. `mysite.com,www.mysite.com`). 
-4. Deploy. Render builds the Docker image (~2–4 min), generates a secret **ADMIN_TOKEN** (Dashboard → Environment to view it), mounts a 1 GB disk at `/var/data`, and health-checks `/health`.
-5. Open your URL → **Admin** → sign in with the token. The seeded config points at the in-container demo site (`DEMO_TARGET=1`), so your very first run works out of the box. Set `DEMO_TARGET=0` and your real URL when ready.
+### Option A — Blueprint (not paid; it's just an installer)
 
-Production notes:
+1. Render dashboard → **New → Blueprint** → pick this repo → branch `arena/019f9e18-flowsite`.
+2. When prompted, set **ALLOWED_HOSTS** (your site's domain) — and optionally **TARGET_URL** + **COOKIES_JSON** (see "Free-tier persistence" below).
+3. Apply. Render builds the Docker image (~3–5 min; official Playwright image, Chromium pre-installed), generates a secret `ADMIN_TOKEN` (Dashboard → Environment), and health-checks `/health`.
 
-- **Persistent disk** keeps admin settings/cookies across restarts (paid plans; on the free plan remove the `disk:` block — settings become ephemeral, so seed via `TARGET_URL`/`COOKIES_JSON` env vars instead).
-- Free/starter services **spin down** when idle — the first request after idle may take ~30–60 s.
-- All `/api/*` routes require the admin token. Don't expose it publicly.
+### Option B — plain free Web Service (no blueprint)
+
+1. **New → Web Service** → connect the repo.
+2. Runtime: **Docker** · Instance type: **Free** · Health check path: `/health`.
+3. Environment → add: `ADMIN_TOKEN` (make one up — this is your admin password), `ALLOWED_HOSTS`, optional `TARGET_URL` / `COOKIES_JSON`, `DEMO_TARGET=1`.
+4. Deploy.
+
+### Free-tier reality checks
+
+- **Persistence:** free instances have an ephemeral filesystem and **spin down after ~15 min idle**, so admin-panel edits reset. To make settings permanent on the free plan:
+  - set env var **`TARGET_URL`** = your site URL, and
+  - set env var **`COOKIES_JSON`** = your cookies as a JSON array — use the **"⤓ Export as COOKIES_JSON"** button in the Admin panel to generate the exact value, paste it once, done.
+- **RAM:** 512 MB with memory-slim browser flags — fine for typical pages; very heavy pages may OOM (upgrade the instance type if a run keeps restarting).
+- **Cold starts:** first request after idle takes ~30–60 s while the instance wakes.
+- The seeded config points at the in-container demo site (`DEMO_TARGET=1`), so the **first run works immediately**; set `DEMO_TARGET=0` once you're pointed at your real site.
+- All `/api/*` routes require the admin token. Don't share it publicly.
 
 ## Local quick start
 
