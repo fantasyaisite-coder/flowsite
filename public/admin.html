@@ -54,6 +54,8 @@
           <input id="signOut" type="text" placeholder="Guest" />
         </div>
       </div>
+      <label for="browsePaths">Browse into the site after login — one path per line (same site only, max 5)</label>
+      <textarea id="browsePaths" rows="3" placeholder="/dashboard&#10;/account&#10;/settings"></textarea>
       <p class="small muted" id="allowInfo"></p>
       <p class="small" id="cookieWarn"></p>
       <button class="btn" id="saveSettings">Save settings</button>
@@ -131,6 +133,7 @@
       document.getElementById('waitMax').value = settings.waitAfterLoadMs.max;
       document.getElementById('signIn').value = settings.expect?.signedInIndicator ?? '';
       document.getElementById('signOut').value = settings.expect?.signedOutIndicator ?? '';
+      document.getElementById('browsePaths').value = (settings.browsePaths || []).join('\n');
       document.getElementById('allowInfo').textContent = allowedHosts.length
         ? `HOST allow-list active: ${allowedHosts.join(', ')} — other targets are refused.`
         : 'No ALLOWED_HOSTS set — any URL can be targeted. Set it in Render → Environment to lock this down.';
@@ -193,6 +196,7 @@
               signedInIndicator: document.getElementById('signIn').value || null,
               signedOutIndicator: document.getElementById('signOut').value || null,
             },
+            browsePaths: document.getElementById('browsePaths').value.split('\n').map((s) => s.trim()).filter(Boolean),
           }),
         });
         flash(flashEl, 'ok', 'Settings saved.');

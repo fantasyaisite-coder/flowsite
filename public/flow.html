@@ -35,7 +35,14 @@
         <dt>Wait time</dt><dd id="rWait"></dd>
         <dt>Signed-in check</dt><dd id="rVerify"></dd>
       </dl>
-      <img id="shot" class="shot" alt="Final page screenshot" style="display:none" />
+      <div id="browseWrap" style="display:none">
+        <h2>Browsed pages</h2>
+        <table>
+          <thead><tr><th>Path</th><th>Status</th><th>Title</th><th>Indicator</th></tr></thead>
+          <tbody id="browseRows"></tbody>
+        </table>
+      </div>
+      <div id="shots"></div>
     </div>
 
     <button id="again" class="btn">↻ Run again</button>
@@ -111,10 +118,44 @@
           document.getElementById('rVerify').textContent =
             v.signedInIndicator == null ? 'not configured' :
             v.signedInVisible ? `✓ "${v.signedInIndicator}" is visible` : `✗ "${v.signedInIndicator}" NOT found on page`;
-          if (run.hasScreenshot) {
-            const img = document.getElementById('shot');
-            img.src = `/api/runs/${run.id}/screenshot?ts=${Date.now()}`;
-            img.style.display = 'block';
+
+          // Browsed pages (post-login navigation)
+          if (r.browse && r.browse.length) {
+            document.getElementById('browseWrap').style.display = 'block';
+            const tbody = document.getElementById('browseRows');
+            tbody.innerHTML = '';
+            for (const b of r.browse) {
+              const tr = document.createElement('tr');
+              const cells = [
+                b.path,
+                b.error ? '✖ failed' : String(b.status),
+                b.error || b.title || '(untitled)',
+                b.indicator == null ? '—' : b.indicator ? '✓' : '✗',
+              ];
+              for (const text of cells) {
+                const td = document.createElement('td');
+                td.textContent = text;
+                tr.append(td);
+              }
+              tbody.append(tr);
+            }
+          }
+
+          // All screenshots (after reload + each browsed page)
+          const shotsEl = document.getElementById('shots');
+          shotsEl.innerHTML = '';
+          for (const s of run.shots || []) {
+            const cap = document.createElement('p');
+            cap.className = 'muted small';
+            cap.style.marginBottom = '0.2rem';
+            cap.textContent = `📷 ${s.label}`;
+            const img = document.createElement('img');
+            img.className = 'shot';
+            img.alt = s.label;
+            img.src = `/api/runs/${run.id}/screenshot?index=${s.index}&ts=${Date.now()}`;
+            const wrap = document.createElement('div');
+            wrap.append(cap, img);
+            shotsEl.append(wrap);
           }
         }
       } catch (e) {

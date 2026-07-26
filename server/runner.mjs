@@ -114,17 +114,34 @@ export function startRun({ settings, cookies }) {
           : undefined,
       });
 
+      // Post-flow step logger with the same timestamp format as the flow itself.
+      const t0 = Date.parse(run.startedAt);
+      const step = (m) =>
+        run.steps.push(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(5)}s] ${m}`);
+
+      // Screenshots are BEST-EFFORT and viewport-only: animated/heavy pages can
+      // make capture hang, and that must never fail an otherwise-successful run.
       const shotDir = path.join(DATA_DIR, 'runs');
       fs.mkdirSync(shotDir, { recursive: true });
-      const screenshotPath = path.join(shotDir, `${id}.png`);
-      await page.screenshot({ path: screenshotPath, fullPage: true });
+      const shotFiles = [];
+      const takeShot = async (label) => {
+        const file = path.join(shotDir, `${id}-${shotFiles.length}.png`);
+        try {
+          await page.screenshot({ path: file, fullPage: false, timeout: 15_000, animations: 'disabled' });
+          shotFiles.push({ label, file });
+          step(`screenshot saved: ${label}`);
+        } catch (e) {
+          step(`⚠ screenshot "${label}" skipped (${(e?.message || String(e)).split('\n')[0]}) — page too animated/heavy; run unaffected`);
+        }
+      };
 
       // Light-touch verification against the admin-configured indicators.
       let bodyText = '';
       try {
         bodyText = (await page.locator('body').innerText()).slice(0, 50_000);
-      } catch { /* page may have navigated oddly — not fatal */ }
+      } catch { /* not fatal */ }
 
+      const indicator = settings.expect?.signedInIndicator ?? null;
       run.result = {
         title: await page.title(),
         finalUrl: page.url(),
@@ -134,25 +151,61 @@ export function startRun({ settings, cookies }) {
         cookiesAfterLoad: metrics.cookiesAfterLoad.map((c) => c.name),
         finalCookies: metrics.finalCookies.map((c) => `${c.name}=${clip(c.value)}`),
         verification: {
-          signedInIndicator: settings.expect?.signedInIndicator ?? null,
-          signedInVisible:
-            settings.expect?.signedInIndicator != null
-              ? bodyText.includes(settings.expect.signedInIndicator)
-              : null,
+          signedInIndicator: indicator,
+          signedInVisible: indicator != null ? bodyText.includes(indicator) : null,
           clearedDefaultsReappeared: metrics.finalCookies.some(
             (f) => !injectCookies.some((inj) => inj.name === f.name)
           ),
         },
+        browse: [],
       };
-      run.hasScreenshot = true;
-      run.screenshotPath = screenshotPath;
+      await takeShot('after reload');
+
+      // Browse INTO the site with the injected session active, one path at a
+      // time, screenshotting each. A bad page never kills the run.
+      const paths = Array.isArray(settings.browsePaths) ? settings.browsePaths.slice(0, 5) : [];
+      for (const p of paths) {
+        let url;
+        try {
+          url = new URL(p, settings.targetUrl).toString();
+        } catch {
+          run.result.browse.push({ path: p, error: 'invalid path' });
+          continue;
+        }
+        try {
+          const nav = await page.goto(url, { waitUntil: siteConfig.waitUntil, timeout: 30_000 });
+          let body = '';
+          try { body = (await page.locator('body').innerText()).slice(0, 50_000); } catch {}
+          const entry = {
+            path: p,
+            status: nav?.status() ?? null,
+            title: await page.title(),
+            finalUrl: page.url(),
+            indicator: indicator != null ? body.includes(indicator) : null,
+          };
+          run.result.browse.push(entry);
+          step(`browsed ${p} -> ${entry.status} "${clip(entry.title || '', 40)}"`);
+          await takeShot(`browse ${p}`);
+        } catch (e) {
+          const msg = (e?.message || String(e)).split('\n')[0];
+          run.result.browse.push({ path: p, error: msg });
+          step(`✖ browse ${p} failed: ${msg}`);
+        }
+      }
+
+      run.shots = shotFiles.map((s, i) => ({ index: i, label: s.label }));
+      run._shotFiles = shotFiles.map((s) => s.file);
+      run.hasScreenshot = shotFiles.length > 0;
+      run.screenshotPath = shotFiles[0]?.file ?? null;
       run.status = 'done';
       await context.close();
     } catch (err) {
       run.status = 'error';
       run.error = err?.message || String(err);
       run.steps.push(`✖ ${run.error}`);
-      if (/out of memory|target closed|browser has been closed|crashed/i.test(run.error)) {
+      if (/screenshot/i.test(run.error)) {
+        run.steps.push('hint: screenshot capture stalled (heavy/animated page). Screenshots are best-effort — with current code the run continues without them.');
+      } else if (/out of memory|target closed|browser has been closed|crashed/i.test(run.error)) {
         run.steps.push('hint: the browser process died — on the free 512 MB plan this is usually memory. FLOW_BLOCK_MEDIA=1 is already trimming images/fonts; a very heavy target page may need more RAM.');
       } else if (/timeout/i.test(run.error)) {
         run.steps.push('hint: page load timed out. Check the URL is reachable, or try waitUntil "domcontentloaded" in the admin panel (some sites load forever on slow assets).');
@@ -172,4 +225,4 @@ export const isBusy = () => busy;
 export const listRuns = () =>
   [...runs.values()]
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))
-    .map(({ screenshotPath, ...r }) => r);
+    .map(({ screenshotPath, _shotFiles, ...r }) => r);

@@ -187,16 +187,17 @@ app.get('/api/runs', requireAuth, (_req, res) => res.json({ runs: listRuns(), bu
 app.get('/api/runs/:id', requireAuth, (req, res) => {
   const run = getRun(req.params.id);
   if (!run) return res.status(404).json({ error: 'run not found' });
-  const { screenshotPath, ...rest } = run;
+  const { screenshotPath, _shotFiles, ...rest } = run;
   res.json({ run: rest });
 });
 
 app.get('/api/runs/:id/screenshot', requireAuth, (req, res) => {
   const run = getRun(req.params.id);
-  if (!run?.hasScreenshot || !run.screenshotPath) {
-    return res.status(404).json({ error: 'no screenshot' });
-  }
-  res.sendFile(run.screenshotPath);
+  if (!run) return res.status(404).json({ error: 'run not found' });
+  const i = Number(req.query.index ?? 0);
+  const files = run._shotFiles || (run.screenshotPath ? [run.screenshotPath] : []);
+  if (!files[i]) return res.status(404).json({ error: 'no screenshot' });
+  res.sendFile(files[i]);
 });
 
 // ---------- static UI (homepage, /flow, /admin) ----------

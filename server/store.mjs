@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
   waitUntil: 'domcontentloaded',
   waitAfterLoadMs: { min: 2000, max: 4000 },
   expect: { signedOutIndicator: 'Guest', signedInIndicator: 'Signed in' },
+  browsePaths: [],
 };
 
 export function allowedHosts() {
@@ -71,10 +72,14 @@ export function getSettings() {
         ...(repo.waitAfterLoadMs || {}),
       },
       expect: { ...DEFAULT_SETTINGS.expect, ...(repo.expect || {}) },
+      browsePaths: Array.isArray(repo.browsePaths) ? repo.browsePaths : [],
     };
-    // WAIT_UNTIL env seed — free-tier persistence without a disk.
+    // Env seeds — free-tier persistence without a disk.
     if (['load', 'domcontentloaded', 'networkidle', 'commit'].includes(process.env.WAIT_UNTIL)) {
       s.waitUntil = process.env.WAIT_UNTIL;
+    }
+    if (process.env.BROWSE_PATHS) {
+      s.browsePaths = process.env.BROWSE_PATHS.split(',').map((x) => x.trim()).filter(Boolean);
     }
     writeJson(SETTINGS_FILE, s);
   }
@@ -118,6 +123,24 @@ export function saveSettings(patch) {
       signedOutIndicator: patch.expect.signedOutIndicator ?? null,
       signedInIndicator: patch.expect.signedInIndicator ?? null,
     };
+  }
+  if (patch.browsePaths !== undefined) {
+    const arr = Array.isArray(patch.browsePaths) ? patch.browsePaths : [];
+    const targetHost = new URL(next.targetUrl).hostname;
+    const clean = [];
+    for (const p of arr.slice(0, 5)) {
+      const s = String(p).trim();
+      if (!s) continue;
+      if (s.startsWith('/')) {
+        clean.push(s);
+      } else {
+        try {
+          const u = new URL(s);
+          if (u.hostname === targetHost) clean.push(u.pathname + u.search);
+        } catch { /* not a URL — skip */ }
+      }
+    }
+    next.browsePaths = clean; // normalized to same-origin paths
   }
 
   writeJson(SETTINGS_FILE, next);
