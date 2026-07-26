@@ -1,8 +1,0 @@
-node_modules/
-test-results/
-playwright-report/
-runs/
-data/
-
-# Real test cookies are secrets — never commit them. Use config/cookies.example.json as the template.
-config/cookies.json

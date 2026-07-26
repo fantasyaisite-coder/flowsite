@@ -1,8 +1,0 @@
-.git
-node_modules
-data
-runs
-test-results
-playwright-report
-config/cookies.json
-*.log
