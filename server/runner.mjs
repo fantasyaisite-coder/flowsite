@@ -14,6 +14,24 @@ let busy = false;
 
 const clip = (s, n = 60) => (typeof s === 'string' && s.length > n ? s.slice(0, n) + '…' : s);
 
+/** Memory from the container's perspective: os.freemem() reports the HOST's RAM on
+ *  shared platforms like Render, which hides the real cgroup limit entirely. */
+function memInfo() {
+  const read = (p) => {
+    try {
+      const v = fs.readFileSync(p, 'utf8').trim();
+      return v === 'max' ? null : Number(v);
+    } catch {
+      return null;
+    }
+  };
+  const mb = (n) => (n == null ? '?' : Math.round(n / 1048576));
+  const limit = read('/sys/fs/cgroup/memory.max') ?? read('/sys/fs/cgroup/memory/memory.limit_in_bytes');
+  const used = read('/sys/fs/cgroup/memory.current') ?? read('/sys/fs/cgroup/memory/memory.usage_in_bytes');
+  if (limit && limit < 1e15) return `container memory: ${mb(used)} / ${mb(limit)} MB used`;
+  return `host free memory: ${mb(os.freemem())} MB (no cgroup limit detected)`;
+}
+
 function evictOldRuns() {
   const all = [...runs.values()].sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
   while (all.length > MAX_KEPT_RUNS) {
@@ -59,7 +77,7 @@ export function startRun({ settings, cookies }) {
       ];
       if (singleProcess) args.push('--single-process', '--no-zygote');
 
-      run.steps.push(`[  0.0s] host free memory: ${Math.round(os.freemem() / 1048576)} MB; media blocking ${blockMedia ? 'on' : 'off'}; single-process ${singleProcess ? 'on' : 'off'}`);
+      run.steps.push(`[  0.0s] ${memInfo()}; media blocking ${blockMedia ? 'on' : 'off'}; single-process ${singleProcess ? 'on' : 'off'}`);
 
       // Same-name cookies from an older + newer paste would both be sent in the
       // Cookie header and confuse the app — keep the most recently stored one.

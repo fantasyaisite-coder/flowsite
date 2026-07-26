@@ -26,7 +26,7 @@ export async function runSessionCookieFlow(browser, { siteConfig, cookies, after
   });
   if (!response) throw new Error(`no response when navigating to ${siteConfig.targetUrl}`);
   step(`loaded ${siteConfig.targetUrl} -> ${response.status()} (waitUntil: ${siteConfig.waitUntil})`);
-  const cookiesAfterLoad = await context.cookies({ url: siteConfig.targetUrl });
+  const cookiesAfterLoad = await context.cookies(siteConfig.targetUrl);
 
   const { min, max } = siteConfig.waitAfterLoadMs;
   const waitMs = Math.round(min + Math.random() * Math.max(0, max - min));
@@ -34,11 +34,11 @@ export async function runSessionCookieFlow(browser, { siteConfig, cookies, after
   await page.waitForTimeout(waitMs);
 
   await context.clearCookies();
-  const cookiesAfterClear = await context.cookies({ url: siteConfig.targetUrl });
+  const cookiesAfterClear = await context.cookies(siteConfig.targetUrl);
   step(`cleared the site's default cookies (${cookiesAfterLoad.length} removed)`);
 
   await context.addCookies(cookies);
-  const cookiesAfterInject = await context.cookies({ url: siteConfig.targetUrl });
+  const cookiesAfterInject = await context.cookies(siteConfig.targetUrl);
   step(`injected ${cookies.length} stored test cookie(s): ${cookies.map((c) => c.name).join(', ')}`);
 
   let reloadStatus = null;
@@ -48,7 +48,7 @@ export async function runSessionCookieFlow(browser, { siteConfig, cookies, after
     step(`reloaded page -> ${reloadStatus}; injected cookies are now in effect`);
   }
 
-  const finalCookies = await context.cookies({ url: siteConfig.targetUrl });
+  const finalCookies = await context.cookies(siteConfig.targetUrl);
 
   return {
     context,
