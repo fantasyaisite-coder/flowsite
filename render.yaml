@@ -1,0 +1,23 @@
+# Render Blueprint — one-click deploy for flowsite
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: flowsite
+    runtime: docker
+    plan: starter        # Chromium needs ~512MB+; persistent disks require a paid plan
+    region: singapore
+    healthCheckPath: /health
+    numInstances: 1
+    envVars:
+      - key: ADMIN_TOKEN
+        generateValue: true   # shown once in the Render dashboard — this is your admin password
+      - key: ALLOWED_HOSTS
+        sync: false           # e.g. "mysite.com,www.mysite.com" — restricts which hosts the flow may target
+      - key: DATA_DIR
+        value: /var/data
+      - key: DEMO_TARGET
+        value: "1"            # runs the bundled demo site in-container so the first run works out of the box; set to 0 for production
+    disk:
+      name: flowsite-data
+      mountPath: /var/data
+      sizeGB: 1

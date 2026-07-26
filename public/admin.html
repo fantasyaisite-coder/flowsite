@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — flowsite</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="topbar">
+    <a class="brand" href="/">flowsite</a>
+    <nav>
+      <a href="/flow">Flow</a>
+      <a href="/admin">Admin</a>
+      <a href="#" id="logout">Log out</a>
+    </nav>
+  </div>
+
+  <div class="wrap">
+    <h1>Admin panel</h1>
+    <p class="muted small">Only for sites you own or are explicitly authorized to test.</p>
+    <div id="flash" class="flash" style="display:none"></div>
+
+    <div class="card">
+      <h2>Target site</h2>
+      <label for="targetUrl">The one URL the flow runs against</label>
+      <input id="targetUrl" type="url" placeholder="https://your-site.example/" />
+      <div class="row">
+        <div>
+          <label for="waitUntil">Wait for page event</label>
+          <select id="waitUntil">
+            <option value="load">load</option>
+            <option value="domcontentloaded">domcontentloaded</option>
+            <option value="networkidle">networkidle</option>
+            <option value="commit">commit</option>
+          </select>
+        </div>
+        <div>
+          <label for="waitMin">Visitor wait — min (ms)</label>
+          <input id="waitMin" type="number" min="0" max="120000" step="100" />
+        </div>
+        <div>
+          <label for="waitMax">Visitor wait — max (ms)</label>
+          <input id="waitMax" type="number" min="0" max="120000" step="100" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="signIn">Signed-in text indicator</label>
+          <input id="signIn" type="text" placeholder="Signed in" />
+        </div>
+        <div>
+          <label for="signOut">Signed-out text indicator</label>
+          <input id="signOut" type="text" placeholder="Guest" />
+        </div>
+      </div>
+      <p class="small muted" id="allowInfo"></p>
+      <p class="small" id="cookieWarn"></p>
+      <button class="btn" id="saveSettings">Save settings</button>
+    </div>
+
+    <div class="card">
+      <h2>Stored test cookies</h2>
+      <p class="small muted">These are injected after the site's default cookies are cleared, then the page reloads.</p>
+      <table>
+        <thead><tr><th>Name</th><th>Value</th><th>Domain</th><th>Path</th><th>Flags</th><th></th></tr></thead>
+        <tbody id="cookieRows"><tr><td colspan="6" class="muted">loading…</td></tr></tbody>
+      </table>
+
+      <h2 style="margin-top:1.6rem">Add / replace a cookie</h2>
+      <div class="row">
+        <div><label for="cName">Name</label><input id="cName" type="text" /></div>
+        <div><label for="cValue">Value</label><input id="cValue" type="text" /></div>
+      </div>
+      <div class="row">
+        <div><label for="cDomain">Domain</label><input id="cDomain" type="text" placeholder="your-site.example" /></div>
+        <div><label for="cPath">Path</label><input id="cPath" type="text" value="/" /></div>
+      </div>
+      <div class="checks">
+        <label><input id="cHttpOnly" type="checkbox" /> httpOnly</label>
+        <label><input id="cSecure" type="checkbox" /> secure</label>
+      </div>
+      <p style="margin-top:1rem"><button class="btn" id="addCookie">Store cookie</button></p>
+    </div>
+
+    <p>
+      <a class="btn big" href="/flow">▶ Go to /flow and run it</a>
+    </p>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    const flashEl = document.getElementById('flash');
+
+    async function loadSettings() {
+      const { settings, allowedHosts, cookieWarnings } = await api('/api/settings');
+      document.getElementById('targetUrl').value = settings.targetUrl;
+      document.getElementById('waitUntil').value = settings.waitUntil || 'load';
+      document.getElementById('waitMin').value = settings.waitAfterLoadMs.min;
+      document.getElementById('waitMax').value = settings.waitAfterLoadMs.max;
+      document.getElementById('signIn').value = settings.expect?.signedInIndicator ?? '';
+      document.getElementById('signOut').value = settings.expect?.signedOutIndicator ?? '';
+      document.getElementById('allowInfo').textContent = allowedHosts.length
+        ? `HOST allow-list active: ${allowedHosts.join(', ')} — other targets are refused.`
+        : 'No ALLOWED_HOSTS set — any URL can be targeted. Set it in Render → Environment to lock this down.';
+      document.getElementById('cookieWarn').textContent = cookieWarnings.join(' · ');
+      document.getElementById('cookieWarn').className = cookieWarnings.length ? 'small flash warn' : 'small';
+    }
+
+    function clip(s, n = 28) { return s && s.length > n ? s.slice(0, n) + '…' : s; }
+
+    async function loadCookies() {
+      const { cookies } = await api('/api/cookies');
+      const tbody = document.getElementById('cookieRows');
+      tbody.innerHTML = '';
+      if (!cookies.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 6; td.className = 'muted';
+        td.textContent = 'No cookies stored yet.';
+        tr.append(td); tbody.append(tr);
+        return;
+      }
+      for (const c of cookies) {
+        const tr = document.createElement('tr');
+        for (const text of [c.name, clip(c.value), c.domain || c.url || '', c.path || '—',
+          [c.httpOnly && 'httpOnly', c.secure && 'secure'].filter(Boolean).join(', ') || '—']) {
+          const td = document.createElement('td');
+          td.textContent = text;
+          tr.append(td);
+        }
+        const tdBtn = document.createElement('td');
+        const del = document.createElement('button');
+        del.className = 'btn small danger';
+        del.textContent = 'Delete';
+        del.addEventListener('click', async () => {
+          try {
+            const q = new URLSearchParams({ name: c.name });
+            if (c.domain) q.set('domain', c.domain);
+            await api(`/api/cookies?${q}`, { method: 'DELETE' });
+            await loadCookies();
+          } catch (e) { flash(flashEl, 'err', e.message); }
+        });
+        tdBtn.append(del);
+        tr.append(tdBtn);
+        tbody.append(tr);
+      }
+    }
+
+    document.getElementById('saveSettings').addEventListener('click', async () => {
+      try {
+        await api('/api/settings', {
+          method: 'PUT',
+          body: JSON.stringify({
+            targetUrl: document.getElementById('targetUrl').value.trim(),
+            waitUntil: document.getElementById('waitUntil').value,
+            waitAfterLoadMs: {
+              min: Number(document.getElementById('waitMin').value),
+              max: Number(document.getElementById('waitMax').value),
+            },
+            expect: {
+              signedInIndicator: document.getElementById('signIn').value || null,
+              signedOutIndicator: document.getElementById('signOut').value || null,
+            },
+          }),
+        });
+        flash(flashEl, 'ok', 'Settings saved.');
+        await loadSettings();
+      } catch (e) { flash(flashEl, 'err', e.message); }
+    });
+
+    document.getElementById('addCookie').addEventListener('click', async () => {
+      try {
+        await api('/api/cookies', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('cName').value.trim(),
+            value: document.getElementById('cValue').value,
+            domain: document.getElementById('cDomain').value.trim(),
+            path: document.getElementById('cPath').value.trim() || '/',
+            httpOnly: document.getElementById('cHttpOnly').checked,
+            secure: document.getElementById('cSecure').checked,
+          }),
+        });
+        flash(flashEl, 'ok', 'Cookie stored.');
+        document.getElementById('cName').value = '';
+        document.getElementById('cValue').value = '';
+        await loadCookies();
+        await loadSettings();
+      } catch (e) { flash(flashEl, 'err', e.message); }
+    });
+
+    document.getElementById('logout').addEventListener('click', (e) => { e.preventDefault(); logout(); });
+
+    (async () => {
+      try {
+        await loadSettings();
+        await loadCookies();
+      } catch (e) { flash(flashEl, 'err', e.message); }
+    })();
+  </script>
+</body>
+</html>

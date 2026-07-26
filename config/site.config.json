@@ -1,0 +1,11 @@
+{
+  "$comment": "This is your 'admin panel' — the one place that decides which URL the flow runs against. Point it at a site YOU OWN or are explicitly authorized to test.",
+  "targetUrl": "http://127.0.0.1:4310/",
+  "waitUntil": "load",
+  "waitAfterLoadMs": { "min": 2000, "max": 4000 },
+  "reloadAfterInject": true,
+  "expect": {
+    "signedOutIndicator": "Guest",
+    "signedInIndicator": "Signed in"
+  }
+}
