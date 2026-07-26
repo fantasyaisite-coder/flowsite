@@ -41,7 +41,7 @@ The repo ships a `render.yaml` configured for the **free plan** (no paid plan, n
 **B1 — Docker runtime (recommended)**
 
 1. **New → Web Service** → connect the repo → branch `arena/019f9e18-flowsite`.
-2. Set **Runtime = Docker** (Render usually auto-detects the `Dockerfile`; if it picked "Node", change it to Docker).
+2. Set **Runtime = Docker** (Render usually auto-detects the `Dockerfile`; if it picked "Node", change it to Docker). The image is `node:22-bookworm-slim` with Chromium installed during build — pinned by `package-lock.json`, so no tag mismatches.
 3. Instance type: **Free**. Under **Advanced**: Health Check Path = `/health`.
 4. **Environment**: add `ADMIN_TOKEN` (your admin password — make one up), `ALLOWED_HOSTS`, `DEMO_TARGET=1`, optional `TARGET_URL` / `COOKIES_JSON`.
 5. **Create Web Service**. First build takes ~3–6 min (pulling the Playwright image).

@@ -1,6 +1,6 @@
-# Official Playwright image: ships Chromium + all system libraries matching the
-# pinned npm version, so browser download happens at image build time, not deploy.
-FROM mcr.microsoft.com/playwright:v1.62.0-jammy
+# Node base image (official, Docker Hub) + Chromium installed at BUILD time.
+# The browser version is pinned by package-lock.json — no fragile registry tags to match.
+FROM node:22-bookworm-slim
 
 ENV NODE_ENV=production \
     DATA_DIR=/var/data \
@@ -8,8 +8,13 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
+# Deps + the matching Chromium build (with apt system libraries).
+# Docker builds run as root, so --with-deps can install system packages.
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev \
+    && npx playwright install --with-deps chromium \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY . .
 
