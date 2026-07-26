@@ -18,9 +18,9 @@ Reproduces this exact test flow against a site you own:
 |---|---|
 | `/` | Homepage with the **Access Flow** button |
 | `/flow` | Starts a run, streams every step live, shows the final screenshot + verification |
-| `/admin` | Set the target URL, wait window, indicators; add/list/delete stored test cookies |
+| `/admin` | Set the target URL, wait window, indicators; **bulk-paste all cookies at once** (raw header string, Cookie-Editor/EditThisCookie JSON, Netscape `cookie.txt`, or storageState — domain-less pastes are pinned to the target host), or add/delete cookies one by one |
 
-Config lives in `DATA_DIR` (default `./data`, a disk on Render). Env vars: `ADMIN_TOKEN` (required — admin password), `ALLOWED_HOSTS` (comma-separated host allow-list), `PORT`, `DEMO_TARGET=1` (bundled demo site in-container), `TARGET_URL` / `COOKIES_JSON` (first-boot seeds).
+Config lives in `DATA_DIR` (default `./data`, a disk on Render). Env vars: `ADMIN_TOKEN` (required — admin password), `ALLOWED_HOSTS` (comma-separated host allow-list), `PORT`, `DEMO_TARGET=1` (bundled demo site in-container), `TARGET_URL` / `COOKIES_JSON` (first-boot seeds), `FLOW_BLOCK_MEDIA` (default `1` — blocks images/fonts/media during runs to save RAM), `CHROMIUM_SINGLE_PROCESS` (default `1` — slim Chromium mode; set `0` if your target misbehaves).
 
 ### B. CLI + Playwright tests — `npm run flow` / `npm test`
 
@@ -58,7 +58,7 @@ The repo ships a `render.yaml` configured for the **free plan** (no paid plan, n
 - **Persistence:** free instances have an ephemeral filesystem and **spin down after ~15 min idle**, so admin-panel edits reset. To make settings permanent on the free plan:
   - set env var **`TARGET_URL`** = your site URL, and
   - set env var **`COOKIES_JSON`** = your cookies as a JSON array — use the **"⤓ Export as COOKIES_JSON"** button in the Admin panel to generate the exact value, paste it once, done.
-- **RAM:** 512 MB with memory-slim browser flags — fine for typical pages; very heavy pages may OOM (upgrade the instance type if a run keeps restarting).
+- **RAM:** 512 MB with memory-slim browser flags (single process, media blocking) — fine for typical pages. If a run vanishes mid-way ("run not found") the instance restarted, which is almost always memory: keep `FLOW_BLOCK_MEDIA=1`, set `DEMO_TARGET=0` when not using the demo, try `waitUntil: domcontentloaded`, and very heavy pages may simply need a bigger instance.
 - **Cold starts:** first request after idle takes ~30–60 s while the instance wakes.
 - The seeded config points at the in-container demo site (`DEMO_TARGET=1`), so the **first run works immediately**; set `DEMO_TARGET=0` once you're pointed at your real site.
 - All `/api/*` routes require the admin token. Don't share it publicly.

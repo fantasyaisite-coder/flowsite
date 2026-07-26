@@ -14,11 +14,15 @@ import {
   listCookies,
   upsertCookie,
   deleteCookie,
+  mergeCookies,
+  replaceAllCookies,
+  validateCookie,
   cookieTargetWarnings,
   allowedHosts,
   assertUrlAllowed,
   DATA_DIR,
 } from './store.mjs';
+import { parseCookieText } from './cookieparse.mjs';
 import { startRun, getRun, listRuns, isBusy } from './runner.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -131,6 +135,39 @@ app.delete(
     const { name, domain } = req.query;
     if (!name) return res.status(400).json({ error: '?name is required' });
     res.json({ cookies: deleteCookie(String(name), domain ? String(domain) : undefined) });
+  })
+);
+
+// Bulk import: one big paste box — raw header string, JSON exports, or Netscape lines.
+app.post(
+  '/api/cookies/import',
+  requireAuth,
+  wrap((req, res) => {
+    const { text, mode } = req.body || {};
+    const settings = getSettings();
+    const { cookies, warnings, errors } = parseCookieText(String(text ?? ''), {
+      defaultUrl: settings.targetUrl,
+    });
+    if (errors.length) {
+      return res.status(400).json({ error: errors[0], errors, warnings });
+    }
+    const invalid = [];
+    cookies.forEach((c, i) => {
+      const errs = validateCookie(c);
+      if (errs.length) invalid.push(`cookie ${i + 1} "${c.name}": ${errs.join('; ')}`);
+    });
+    if (invalid.length) {
+      return res.status(400).json({ error: invalid[0], errors: invalid, warnings });
+    }
+    const final =
+      mode === 'replace' ? replaceAllCookies(cookies) : mergeCookies(cookies);
+    res.json({
+      imported: cookies.length,
+      mode: mode === 'replace' ? 'replace' : 'merge',
+      cookies: final,
+      warnings,
+      cookieWarnings: cookieTargetWarnings(),
+    });
   })
 );
 

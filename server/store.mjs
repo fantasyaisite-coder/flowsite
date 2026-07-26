@@ -177,6 +177,24 @@ export function deleteCookie(name, domain) {
   return cookies;
 }
 
+const cookieKey = (c) => `${c.name}|${c.domain || c.url || ''}`;
+
+export function mergeCookies(list) {
+  const merged = [...listCookies()];
+  for (const c of list) {
+    const i = merged.findIndex((x) => cookieKey(x) === cookieKey(c));
+    if (i >= 0) merged[i] = c;
+    else merged.push(c);
+  }
+  writeJson(COOKIES_FILE, { cookies: merged });
+  return merged;
+}
+
+export function replaceAllCookies(list) {
+  writeJson(COOKIES_FILE, { cookies: list });
+  return list;
+}
+
 export function cookieTargetWarnings() {
   const settings = getSettings();
   return validateCookiesAgainstUrl(listCookies(), settings.targetUrl);

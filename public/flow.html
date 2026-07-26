@@ -120,7 +120,14 @@
       } catch (e) {
         clearInterval(poller);
         setStatus('error');
-        flash(flashEl, 'err', e.message);
+        if (/run not found/i.test(e.message)) {
+          flash(flashEl, 'warn',
+            'The run record vanished — the service restarted mid-run. On free hosting this is almost always the browser exceeding 512 MB RAM. ' +
+            'Tips: keep FLOW_BLOCK_MEDIA=1 (default), set DEMO_TARGET=0 if you are not using the demo site, try waitUntil "domcontentloaded", ' +
+            'and if the target page is heavy, it may simply need an instance with more RAM.');
+        } else {
+          flash(flashEl, 'err', e.message);
+        }
       }
     }
 

@@ -2,6 +2,7 @@
 // each run (steps, result, screenshot) so the UI can poll and display it.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { runSessionCookieFlow } from '../src/flow.mjs';
@@ -49,11 +50,30 @@ export function startRun({ settings, cookies }) {
   (async () => {
     let browser;
     try {
-      browser = await chromium.launch({
-        headless: true,
-        // memory-slim flags for small instances (Render free tier = 512 MB)
-        args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--disable-extensions'],
-      });
+      // Free-tier tuning: 512 MB instances OOM-kill the browser on heavy pages.
+      const blockMedia = (process.env.FLOW_BLOCK_MEDIA ?? '1') !== '0';
+      const singleProcess = (process.env.CHROMIUM_SINGLE_PROCESS ?? '1') !== '0';
+      const args = [
+        '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+        '--disable-extensions', '--mute-audio', '--disable-software-rasterizer',
+      ];
+      if (singleProcess) args.push('--single-process', '--no-zygote');
+
+      run.steps.push(`[  0.0s] host free memory: ${Math.round(os.freemem() / 1048576)} MB; media blocking ${blockMedia ? 'on' : 'off'}; single-process ${singleProcess ? 'on' : 'off'}`);
+
+      // Same-name cookies from an older + newer paste would both be sent in the
+      // Cookie header and confuse the app — keep the most recently stored one.
+      const deduped = new Map();
+      for (const c of cookies) deduped.set(c.name, c);
+      if (deduped.size !== cookies.length) {
+        run.steps.push(
+          `[  0.0s] ⚠ ${cookies.length - deduped.size} duplicate-name cookie(s) dropped (kept most recent): ` +
+          cookies.filter((c, i) => cookies.findIndex((x) => x.name === c.name) !== i).map((c) => c.name).join(', ')
+        );
+      }
+      const injectCookies = [...deduped.values()];
+
+      browser = await chromium.launch({ headless: true, args });
       const siteConfig = {
         targetUrl: settings.targetUrl,
         waitUntil: settings.waitUntil || 'load',
@@ -63,8 +83,17 @@ export function startRun({ settings, cookies }) {
       };
       const { context, page, metrics } = await runSessionCookieFlow(browser, {
         siteConfig,
-        cookies,
+        cookies: injectCookies,
         onStep: (m) => run.steps.push(m),
+        afterContext: blockMedia
+          ? async (ctx) => {
+              await ctx.route('**/*', (route) =>
+                ['image', 'font', 'media'].includes(route.request().resourceType())
+                  ? route.abort()
+                  : route.continue()
+              );
+            }
+          : undefined,
       });
 
       const shotDir = path.join(DATA_DIR, 'runs');
@@ -93,7 +122,7 @@ export function startRun({ settings, cookies }) {
               ? bodyText.includes(settings.expect.signedInIndicator)
               : null,
           clearedDefaultsReappeared: metrics.finalCookies.some(
-            (f) => !cookies.some((inj) => inj.name === f.name)
+            (f) => !injectCookies.some((inj) => inj.name === f.name)
           ),
         },
       };
@@ -105,6 +134,11 @@ export function startRun({ settings, cookies }) {
       run.status = 'error';
       run.error = err?.message || String(err);
       run.steps.push(`✖ ${run.error}`);
+      if (/out of memory|target closed|browser has been closed|crashed/i.test(run.error)) {
+        run.steps.push('hint: the browser process died — on the free 512 MB plan this is usually memory. FLOW_BLOCK_MEDIA=1 is already trimming images/fonts; a very heavy target page may need more RAM.');
+      } else if (/timeout/i.test(run.error)) {
+        run.steps.push('hint: page load timed out. Check the URL is reachable, or try waitUntil "domcontentloaded" in the admin panel (some sites load forever on slow assets).');
+      }
     } finally {
       run.finishedAt = new Date().toISOString();
       await browser?.close().catch(() => {});

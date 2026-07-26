@@ -89,6 +89,18 @@ input[type="text"], input[type="url"], input[type="password"], input[type="numbe
   color: var(--text);
   font-size: 0.95rem;
 }
+textarea {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0d1330;
+  color: var(--text);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+}
+textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
 input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .row { display: flex; gap: 1rem; }
 .row > * { flex: 1; }

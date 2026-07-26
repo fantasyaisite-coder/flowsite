@@ -60,6 +60,27 @@
     </div>
 
     <div class="card">
+      <h2>📋 Paste all cookies at once</h2>
+      <p class="small muted">
+        Dump everything in the box — any format works:
+        <code>session=abc123; uid=42</code> (raw header), JSON exports from
+        Cookie-Editor / EditThisCookie, Netscape <code>cookie.txt</code> lines, or Playwright storageState.
+        Cookies pasted without a domain are pinned to your target URL host automatically.
+      </p>
+      <textarea id="bulkBox" rows="7" placeholder="session=abc123; cf_clearance=xyz...&#10;&#10;— or paste a JSON export: [{&quot;name&quot;:&quot;session&quot;,&quot;value&quot;:&quot;abc&quot;,&quot;domain&quot;:&quot;example.com&quot;}]"></textarea>
+      <div class="row">
+        <div>
+          <label for="bulkMode">Import mode</label>
+          <select id="bulkMode">
+            <option value="merge">Add / update (keep existing)</option>
+            <option value="replace">Replace ALL stored cookies</option>
+          </select>
+        </div>
+      </div>
+      <p style="margin-top:1rem"><button class="btn" id="bulkImport">Import cookies</button></p>
+    </div>
+
+    <div class="card">
       <h2>Stored test cookies</h2>
       <p class="small muted">These are injected after the site's default cookies are cleared, then the page reloads.</p>
       <table>
@@ -67,7 +88,7 @@
         <tbody id="cookieRows"><tr><td colspan="6" class="muted">loading…</td></tr></tbody>
       </table>
 
-      <h2 style="margin-top:1.6rem">Add / replace a cookie</h2>
+      <h2 style="margin-top:1.6rem">Add / replace a single cookie</h2>
       <div class="row">
         <div><label for="cName">Name</label><input id="cName" type="text" /></div>
         <div><label for="cValue">Value</label><input id="cValue" type="text" /></div>
@@ -195,6 +216,23 @@
         flash(flashEl, 'ok', 'Cookie stored.');
         document.getElementById('cName').value = '';
         document.getElementById('cValue').value = '';
+        await loadCookies();
+        await loadSettings();
+      } catch (e) { flash(flashEl, 'err', e.message); }
+    });
+
+    document.getElementById('bulkImport').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/cookies/import', {
+          method: 'POST',
+          body: JSON.stringify({
+            text: document.getElementById('bulkBox').value,
+            mode: document.getElementById('bulkMode').value,
+          }),
+        });
+        const warn = res.warnings?.length ? ' — ' + res.warnings.join(' · ') : '';
+        flash(flashEl, 'ok', `Imported ${res.imported} cookie(s) (${res.mode} mode)${warn}`);
+        document.getElementById('bulkBox').value = '';
         await loadCookies();
         await loadSettings();
       } catch (e) { flash(flashEl, 'err', e.message); }

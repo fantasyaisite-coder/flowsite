@@ -9,7 +9,7 @@
 //
 // Only ever run this against sites you own or are explicitly authorized to test.
 
-export async function runSessionCookieFlow(browser, { siteConfig, cookies, onStep = () => {} }) {
+export async function runSessionCookieFlow(browser, { siteConfig, cookies, afterContext, onStep = () => {} }) {
   const t0 = Date.now();
   const stamp = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(5) + 's';
   const step = (msg) => onStep(`[${stamp()}] ${msg}`);
@@ -17,11 +17,12 @@ export async function runSessionCookieFlow(browser, { siteConfig, cookies, onSte
   // Fresh isolated context == a clean browser profile with zero cookies carried in.
   const context = await browser.newContext();
   const page = await context.newPage();
+  if (afterContext) await afterContext(context, page);
   step('opened a fresh, isolated browser context (clean profile, empty cookie jar)');
 
   const response = await page.goto(siteConfig.targetUrl, {
     waitUntil: siteConfig.waitUntil,
-    timeout: 45_000,
+    timeout: 30_000,
   });
   if (!response) throw new Error(`no response when navigating to ${siteConfig.targetUrl}`);
   step(`loaded ${siteConfig.targetUrl} -> ${response.status()} (waitUntil: ${siteConfig.waitUntil})`);
