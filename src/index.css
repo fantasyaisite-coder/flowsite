@@ -1,0 +1,158 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #050507;
+  --fg: #f5f5f7;
+  --muted: #9b9ba7;
+  --border: rgba(255, 255, 255, 0.09);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(124, 92, 255, 0.35);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #08080b;
+}
+::-webkit-scrollbar-thumb {
+  background: #26262f;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #35353f;
+}
+
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  }
+
+  .glass {
+    @apply border border-white/10 bg-white/[0.035] backdrop-blur-xl;
+  }
+
+  .card {
+    @apply rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm transition duration-300;
+  }
+
+  .card-hover {
+    @apply hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.06];
+  }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full text-sm font-semibold
+           transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-flow-violet/70
+           disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply btn bg-white px-6 py-3 text-black hover:bg-white/90 hover:shadow-[0_0_40px_-6px_rgba(255,255,255,.45)];
+  }
+
+  .btn-gradient {
+    @apply btn px-6 py-3 text-white shadow-[0_10px_40px_-12px_rgba(124,92,255,.9)]
+           hover:shadow-[0_14px_50px_-10px_rgba(124,92,255,1)];
+    background-image: linear-gradient(120deg, #7c5cff, #5b6cff 45%, #31d0f5);
+  }
+
+  .btn-ghost {
+    @apply btn border border-white/15 bg-white/[0.04] px-6 py-3 text-white hover:border-white/30 hover:bg-white/10;
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04]
+           px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70;
+  }
+
+  .h-section {
+    @apply font-display text-3xl font-bold tracking-tight sm:text-4xl lg:text-[2.75rem];
+  }
+
+  .muted {
+    @apply text-white/55;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-white/12 bg-black/40 px-4 py-3 text-sm text-white
+           placeholder:text-white/30 outline-none transition
+           focus:border-flow-violet/70 focus:ring-2 focus:ring-flow-violet/25;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    background: linear-gradient(100deg, #ffffff 10%, #c9c6ff 42%, #7c5cff 70%, #31d0f5 96%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .mask-fade-y {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  }
+
+  .mask-fade-x {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  }
+
+  .noise {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+  }
+}
+
+/* Vertical marquee columns used by the hero collage */
+@keyframes flow-col-up {
+  0% {
+    transform: translateY(0%);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+
+@keyframes flow-col-down {
+  0% {
+    transform: translateY(-50%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
