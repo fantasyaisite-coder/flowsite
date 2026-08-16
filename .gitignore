@@ -7,3 +7,4 @@ dist
 !.env.example
 server/data.json
 npm-debug.log*
+image-search
